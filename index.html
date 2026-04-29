@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wemily Travel Map</title>
+    <style>
+        :root {
+            --green: #2e8b57;
+            --green-dark: #226b43;
+            --ink: #1f2937;
+            --muted: #4b5563;
+            --panel: #f8faf9;
+            --pin: #d62828;
+            --pin-ring: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            color: var(--ink);
+            background: #ffffff;
+        }
+
+        body.locked {
+            min-height: 100vh;
+            background: linear-gradient(145deg, #f2fbf4 0%, #e7f6ec 100%);
+        }
+
+        body.locked .page {
+            display: none;
+        }
+
+        .password-gate {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        body:not(.locked) .password-gate {
+            display: none;
+        }
+
+        .password-card {
+            width: 100%;
+            max-width: 420px;
+            background: #ffffff;
+            border: 1px solid #d8ebde;
+            border-radius: 16px;
+            box-shadow: 0 14px 32px rgba(34, 107, 67, 0.12);
+            padding: 24px;
+            text-align: center;
+        }
+
+        .password-card h2 {
+            margin: 0 0 8px;
+            color: var(--green-dark);
+        }
+
+        .password-card p {
+            margin: 0 0 18px;
+            color: var(--muted);
+            font-size: 0.95rem;
+        }
+
+        .password-form {
+            display: grid;
+            gap: 10px;
+        }
+
+        .password-input {
+            width: 100%;
+            border: 1px solid #b6d9c1;
+            border-radius: 10px;
+            padding: 11px 12px;
+            font-size: 1rem;
+        }
+
+        .password-input:focus {
+            outline: 2px solid #98caa8;
+            outline-offset: 1px;
+            border-color: var(--green);
+        }
+
+        .password-button {
+            border: none;
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #ffffff;
+            background: var(--green);
+            cursor: pointer;
+        }
+
+        .password-button:hover {
+            background: var(--green-dark);
+        }
+
+        .password-error {
+            min-height: 1.2em;
+            margin: 2px 0 0;
+            color: #b42318;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .page {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 28px 20px 34px;
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: clamp(1.6rem, 2.1vw, 2.2rem);
+            text-align: center;
+        }
+
+        .layout {
+            display: block;
+        }
+
+        .map-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 2 / 1;
+            border: 2px solid var(--green);
+            border-radius: 14px;
+            background: #fff;
+            overflow: visible;
+            padding: 8px;
+        }
+
+        .world-image {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: contain;
+            object-position: center;
+        }
+
+        .pins {
+            position: absolute;
+            inset: 8px;
+        }
+
+        .pin {
+            position: absolute;
+            transform: translate(-50%, -55%);
+            color: var(--pin);
+            background: transparent;
+            border: none;
+            font-size: 22px;
+            line-height: 1;
+            text-decoration: none;
+            text-shadow: 0 1px 0 var(--pin-ring), 0 -1px 0 var(--pin-ring), 1px 0 0 var(--pin-ring), -1px 0 0 var(--pin-ring);
+            cursor: pointer;
+            transition: transform 0.16s ease;
+            z-index: 2;
+        }
+
+        .pin:hover,
+        .pin:focus-visible,
+        .pin.is-active {
+            outline: none;
+            transform: translate(-50%, -55%) scale(1.2);
+        }
+
+        .pin::before {
+            content: attr(data-tooltip);
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 10px);
+            transform: translateX(-50%);
+            background: #ffffff;
+            color: #111827;
+            font-size: 0.92rem;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: 0.01em;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid #1f2937;
+            box-shadow: 0 6px 14px rgba(17, 24, 39, 0.22);
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s ease;
+        }
+
+        .pin::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: calc(100% + 5px);
+            transform: translateX(-50%);
+            border: 5px solid transparent;
+            border-top-color: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.12s ease;
+        }
+
+        .pin:hover::before,
+        .pin:hover::after,
+        .pin:focus-visible::before,
+        .pin:focus-visible::after {
+            opacity: 1;
+        }
+
+        .helper {
+            color: var(--muted);
+            margin-top: 10px;
+            font-size: 0.92rem;
+        }
+
+        @media (max-width: 860px) {
+            .map-wrap {
+                padding: 6px;
+            }
+
+            .pins {
+                inset: 6px;
+            }
+        }
+    </style>
+</head>
+<body class="locked">
+    <section class="password-gate" aria-label="Site password">
+        <div class="password-card">
+            <h2>Welcome!!!</h2>
+            <p>Who is the cutest couple ever??</p>
+            <form id="password-form" class="password-form">
+                <input id="password-input" class="password-input" type="password" autocomplete="off" placeholder="Password" required>
+                <button class="password-button" type="submit">Onward!</button>
+                <div id="password-error" class="password-error" aria-live="polite"></div>
+            </form>
+        </div>
+    </section>
+
+    <main class="page">
+        <h1>Wemily World Travel Map</h1>
+
+        <section class="layout" aria-label="Travel map">
+            <div class="map-wrap">
+                <img
+                    class="world-image"
+                    src="world_outline.png"
+                    alt="World map outline"
+                >
+
+                <div id="pins" class="pins" aria-label="Location pins"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const SITE_PASSWORD = "wemily";
+        const AUTH_SESSION_KEY = "wemily-travel-authenticated";
+        const passwordForm = document.getElementById("password-form");
+        const passwordInput = document.getElementById("password-input");
+        const passwordError = document.getElementById("password-error");
+
+        function unlockPage() {
+            document.body.classList.remove("locked");
+        }
+
+        function initializePasswordGate() {
+            if (sessionStorage.getItem(AUTH_SESSION_KEY) === "true") {
+                unlockPage();
+                return true;
+            }
+
+            passwordInput.focus();
+
+            passwordForm.addEventListener("submit", (event) => {
+                event.preventDefault();
+                const enteredPassword = passwordInput.value;
+
+                if (enteredPassword === SITE_PASSWORD) {
+                    sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+                    unlockPage();
+                    passwordInput.value = "";
+                    passwordError.textContent = "";
+                    return;
+                }
+
+                passwordError.textContent = "That password is not correct.";
+                passwordInput.select();
+            });
+
+            return false;
+        }
+
+        initializePasswordGate();
+
+        const trips = [
+            {
+                id: "azores",
+                name: "The Azores",
+                month: "May 2025",
+                description: "Hiking, swimming, and lots of cats.",
+                x: 33,
+                y: 31,
+                page: "azores.html"
+            },
+            {
+                id: "portland",
+                name: "Portland, Maine",
+                month: "January 2025",
+                description: "A lighthouse, donuts, and bigfoot???",
+                x: 20.5,
+                y: 28,
+                page: "portland.html"
+            },
+
+            {
+                id: "kauai",
+                name: "Kauai, Hawaii",
+                month: "March 2024",
+                description: "Hiking, beach, and running.",
+                x: 1,
+                y: 40,
+                page: "kauai.html"
+            },
+            {
+                id: "thailand",
+                name: "Thailand",
+                month: "September 2023",
+                description: "Family, temples, and great food!",
+                x: 73,
+                y: 48,
+                page: "thailand.html"
+            },
+            {
+                id: "point-reyes",
+                name: "Point Reyes",
+                month: "August 2023",
+                description: "Foggy coastlines, family time, and trails.",
+                x: 6,
+                y: 29,
+                page: "point-reyes.html"
+            },
+            {
+                id: "spain-portugal",
+                name: "Portugal and Spain",
+                month: "March 2023",
+                description: "Old cities, coastal walks, and amazing meals.",
+                x: 41.5,
+                y: 29,
+                page: "spain-portugal.html"
+            },
+            {
+                id: "seattle",
+                name: "Seattle",
+                month: "January 2023",
+                description: "Rainy runs, coffee, and city views.",
+                x: 8,
+                y: 24,
+                page: "seattle.html"
+            },
+            {
+                id: "road-trip",
+                name: "Indiana -> Stanford Road Trip",
+                month: "September 2022",
+                description: "Cross-country drive and lots of stops.",
+                x: 17,
+                y: 28,
+                page: "road-trip.html"
+            }
+        ];
+
+        const pinsEl = document.getElementById("pins");
+
+        trips.forEach((trip) => {
+            const year = trip.month.split(" ").pop();
+            const tooltipText = `${trip.name} (${year})`;
+            const pin = document.createElement("a");
+            pin.href = trip.page;
+            pin.className = "pin";
+            pin.style.left = `${trip.x}%`;
+            pin.style.top = `${trip.y}%`;
+            pin.setAttribute("aria-label", `${trip.name} pin`);
+            pin.setAttribute("data-tooltip", tooltipText);
+            pin.textContent = "❤️";
+
+            pinsEl.appendChild(pin);
+        });
+    </script>
+</body>
+</html>
